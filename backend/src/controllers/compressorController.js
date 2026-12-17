@@ -67,6 +67,10 @@ exports.createCompressor = async (req, res) => {
     if (!code || !name || !rated_capacity_cfm || !power_rating_kw) {
       return res.status(400).json({ success: false, message: 'Code, name, capacity, and power rating are required.' });
     }
+    if (!Number.isFinite(Number(rated_capacity_cfm)) || Number(rated_capacity_cfm) <= 0 ||
+        !Number.isFinite(Number(power_rating_kw)) || Number(power_rating_kw) <= 0) {
+      return res.status(400).json({ success: false, message: 'Capacity and power rating must be positive numbers.' });
+    }
 
     const result = await query(
       'INSERT INTO compressors (code, name, location, rated_capacity_cfm, operating_pressure_bar, power_rating_kw, specific_energy_sec, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -109,6 +113,10 @@ exports.updateCompressor = async (req, res) => {
     if (!comps || comps.length === 0) {
       return res.status(404).json({ success: false, message: 'Compressor not found.' });
     }
+    if (!name || !location || !['RUNNING', 'STANDBY', 'MAINTENANCE', 'OFFLINE'].includes(status) ||
+        ![rated_capacity_cfm, operating_pressure_bar, power_rating_kw, specific_energy_sec].every(value => Number.isFinite(Number(value)) && Number(value) > 0)) {
+      return res.status(400).json({ success: false, message: 'Provide valid compressor details and status.' });
+    }
 
     await query(
       'UPDATE compressors SET name = ?, location = ?, rated_capacity_cfm = ?, operating_pressure_bar = ?, power_rating_kw = ?, specific_energy_sec = ?, status = ? WHERE id = ?',
@@ -133,7 +141,10 @@ exports.updateCompressor = async (req, res) => {
 exports.deleteCompressor = async (req, res) => {
   try {
     const { id } = req.params;
-    await query('DELETE FROM compressors WHERE id = ?', [id]);
+    const result = await query('DELETE FROM compressors WHERE id = ?', [id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, message: 'Compressor not found.' });
+    }
     return res.json({ success: true, message: 'Compressor deleted successfully.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

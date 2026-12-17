@@ -1,0 +1,84 @@
+warning: in the working copy of '.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/config/database.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/config/env.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/controllers/authController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/controllers/compressorController.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/alerts.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/analytics.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/detection.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/recommendations.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/reports.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/sensorReadings.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/routes/settings.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/server.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/services/mlService.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/services/simulationService.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/utils/lossCalculator.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/seed.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/alerts/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/compressors/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/dashboard/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/detection/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/energy/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/financial/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/recommendations/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/settings/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/(app)/simulation/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/app/login/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/components/Sidebar.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/next.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/services/api.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ml-engine/datasets/generator.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ml-engine/detection/detector.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ml-engine/main.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ml-engine/preprocessing/feature_engineer.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ml-engine/training/train.py', LF will be replaced by CRLF the next time Git touches it
+ .env.example                                    |  19 [32m+[m[31m-[m
+ .gitignore                                      |   8 [32m+[m
+ backend/package-lock.json                       |   6 [32m+[m[31m-[m
+ backend/package.json                            |   3 [32m+[m[31m-[m
+ backend/src/config/database.js                  | 282 [32m+++++[m[31m----------[m
+ backend/src/config/env.js                       |  21 [32m+[m[31m-[m
+ backend/src/controllers/authController.js       |  52 [32m+[m[31m--[m
+ backend/src/controllers/compressorController.js |  13 [32m+[m[31m-[m
+ backend/src/routes/alerts.js                    |   6 [32m+[m[31m-[m
+ backend/src/routes/analytics.js                 |  29 [32m+[m[31m-[m
+ backend/src/routes/detection.js                 |  23 [32m+[m[31m-[m
+ backend/src/routes/recommendations.js           |   8 [32m+[m[31m-[m
+ backend/src/routes/reports.js                   |  12 [32m+[m[31m-[m
+ backend/src/routes/sensorReadings.js            |  78 [32m++++[m[31m-[m
+ backend/src/routes/settings.js                  |  27 [32m+[m[31m-[m
+ backend/src/server.js                           |  27 [32m+[m[31m-[m
+ backend/src/services/mlService.js               |  41 [32m++[m[31m-[m
+ backend/src/services/simulationService.js       | 168 [32m++++++[m[31m---[m
+ backend/src/utils/lossCalculator.js             |  45 [32m++[m[31m-[m
+ backend/{                                       |   0
+ database/seed.sql                               |  11 [32m+[m[31m-[m
+ frontend/app/(app)/alerts/page.tsx              |   2 [32m+[m[31m-[m
+ frontend/app/(app)/compressors/page.tsx         |   4 [32m+[m[31m-[m
+ frontend/app/(app)/dashboard/page.tsx           |  10 [32m+[m[31m-[m
+ frontend/app/(app)/detection/page.tsx           |  36 [32m+[m[31m-[m
+ frontend/app/(app)/energy/page.tsx              |  25 [32m+[m[31m-[m
+ frontend/app/(app)/financial/page.tsx           |  19 [32m+[m[31m-[m
+ frontend/app/(app)/layout.tsx                   |  38 [32m+[m[31m-[m
+ frontend/app/(app)/recommendations/page.tsx     |   2 [32m+[m[31m-[m
+ frontend/app/(app)/settings/page.tsx            |  15 [32m+[m[31m-[m
+ frontend/app/(app)/simulation/page.tsx          |  13 [32m+[m[31m-[m
+ frontend/app/login/page.tsx                     |  48 [32m++[m[31m-[m
+ frontend/components/Sidebar.tsx                 |  11 [32m+[m[31m-[m
+ frontend/next.config.js                         |   2 [32m+[m[31m-[m
+ frontend/package-lock.json                      | 447 [32m++++++++++++[m[31m------------[m
+ frontend/package.json                           |   7 [32m+[m[31m-[m
+ frontend/services/api.ts                        |   7 [32m+[m[31m-[m
+ ml-engine/datasets/generator.py                 |   2 [32m+[m[31m-[m
+ ml-engine/detection/detector.py                 |  20 [32m+[m[31m-[m
+ ml-engine/main.py                               |  48 [32m++[m[31m-[m
+ ml-engine/models/metrics.json                   |   6 [32m+[m
+ ml-engine/preprocessing/feature_engineer.py     |   2 [32m+[m[31m-[m
+ ml-engine/tra

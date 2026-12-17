@@ -19,12 +19,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   res => res,
   err => {
-    if (err.response?.status === 401 || err.response?.status === 403) {
+    const status = err.response?.status;
+    const authFormRequest = /\/auth\/(login|register)(?:\?|$)/.test(err.config?.url || '');
+    if ((status === 401 || status === 403) && !authFormRequest) {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('cai_token');
         localStorage.removeItem('cai_user');
         window.location.href = '/login';
       }
+    } else if (status !== 401 && status !== 403 && typeof window !== 'undefined') {
+      const message = err.response?.data?.message || err.message || 'The API request failed.';
+      window.dispatchEvent(new CustomEvent('copressai-api-error', { detail: { message, status } }));
     }
     return Promise.reject(err);
   }

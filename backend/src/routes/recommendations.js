@@ -20,7 +20,13 @@ router.get('/', verifyToken, async (req, res) => {
 router.put('/:id', verifyToken, async (req, res) => {
   try {
     const { status } = req.body;
-    await query('UPDATE maintenance_recommendations SET status = ? WHERE id = ?', [status, req.params.id]);
+    if (!['PENDING', 'SCHEDULED', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Status must be PENDING, SCHEDULED, IN_PROGRESS, or RESOLVED.' });
+    }
+    const result = await query('UPDATE maintenance_recommendations SET status = ? WHERE id = ?', [status, req.params.id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, message: 'Recommendation not found.' });
+    }
     res.json({ success: true, message: 'Recommendation status updated.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

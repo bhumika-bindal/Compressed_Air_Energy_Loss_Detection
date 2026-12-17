@@ -50,7 +50,7 @@ export default function AlertsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Total', val: alerts.length, color: 'text-white' },
           { label: 'Unread', val: unread, color: 'text-red-400' },

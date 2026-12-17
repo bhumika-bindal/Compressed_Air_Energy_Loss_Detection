@@ -154,6 +154,12 @@ def train_and_evaluate():
     clf_report = classification_report(y_test_multi, rf_preds_multi, target_names=class_labels, output_dict=True)
 
     metrics_payload = {
+        "evaluation": {
+            "data_source": "synthetic-generated",
+            "method": "stratified 80/20 train/test split from generated telemetry",
+            "random_seed": 42,
+            "represents_industrial_measurements": False
+        },
         "dataset": {
             "total_samples": len(raw_df),
             "train_samples": len(X_train),

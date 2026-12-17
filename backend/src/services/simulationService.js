@@ -20,6 +20,7 @@ class SimulationService {
     this.latestDetections = {}; // zoneId -> detection object
     this.alertCooldowns = {}; // `${zoneId}_${severity}` -> timestamp
     this.stepCounter = 0;
+    this.tickInProgress = false;
   }
 
   async start() {
@@ -36,6 +37,20 @@ class SimulationService {
     }, this.intervalMs);
 
     return { status: 'STARTED', intervalMs: this.intervalMs, scenario: this.currentScenario };
+  }
+
+  updateInterval(intervalMs) {
+    this.intervalMs = intervalMs;
+    if (this.isRunning) {
+      clearInterval(this.intervalId);
+      this.intervalId = setInterval(async () => {
+        try {
+          await this.tick();
+        } catch (err) {
+          console.error('[Simulator Error]', err.message);
+        }
+      }, this.intervalMs);
+    }
   }
 
   stop() {
@@ -77,62 +92,109 @@ class SimulationService {
   }
 
   async tick() {
-    this.stepCounter++;
+    if (this.tickInProgress) return;
+    this.tickInProgress = true;
+    try {
+      this.stepCounter++;
 
-    // Fetch active zones and compressors
-    const zones = await query('SELECT * FROM monitoring_zones');
-    const compressors = await query('SELECT * FROM compressors');
-    if (!zones || zones.length === 0) return;
+      const zones = await query('SELECT * FROM monitoring_zones');
+      const compressors = await query('SELECT * FROM compressors');
+      if (!zones || zones.length === 0) return;
 
-    for (const zone of zones) {
-      const comp = compressors.find(c => c.id === zone.compressor_id) || compressors[0] || {};
-      const reading = this.generateZoneReading(zone, comp);
+      for (const zone of zones) {
+        const comp = compressors.find(c => c.id === zone.compressor_id) || compressors[0] || {};
+        const reading = this.generateZoneReading(zone, comp);
+        const detection = await mlService.analyzeReading(
+          reading,
+          zone.baseline_flow_lpm || 380.0,
+          zone.normal_operating_pressure_bar || 6.8
+        );
 
-      // Analyze reading with AI ML Engine
-      const detection = await mlService.analyzeReading(
-        reading,
-        zone.baseline_flow_lpm || 380.0,
-        zone.normal_operating_pressure_bar || 6.8
-      );
+        const lossMetrics = calculateLossMetrics({
+          actualFlowLpm: reading.airflow_lpm,
+          expectedFlowLpm: detection.expected_airflow_lpm,
+          operatingHours: 24,
+          sec: comp.specific_energy_sec || env.DEFAULT_COMPRESSOR_SEC,
+          tariff: env.DEFAULT_ELECTRICITY_TARIFF
+        });
 
-      // Calculate engineering energy and financial losses
-      const lossMetrics = calculateLossMetrics({
-        actualFlowLpm: reading.airflow_lpm,
-        expectedFlowLpm: detection.expected_airflow_lpm,
-        operatingHours: 24,
-        sec: comp.specific_energy_sec || 0.12,
-        tariff: env.DEFAULT_ELECTRICITY_TARIFF
-      });
+        const readingResult = await query(
+          'INSERT INTO sensor_readings (zone_id, compressor_id, pressure_bar, airflow_lpm, power_kw, temperature_c, runtime_hours, production_load_pct, is_simulated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [zone.id, comp.id || null, reading.pressure_bar, reading.airflow_lpm, reading.power_kw, reading.temperature_c, reading.runtime_hours, reading.production_load_pct, 1]
+        );
+        await query(
+          'INSERT INTO detection_results (reading_id, zone_id, compressor_id, is_anomaly, anomaly_score, leak_probability, severity, pattern_explanation, model_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [readingResult.insertId, zone.id, comp.id || null, Number(detection.is_anomaly), detection.anomaly_score, detection.leak_probability, detection.severity, detection.pattern_explanation, detection.model_used]
+        );
+        await this.saveDailyEnergyEstimate(zone, comp, reading, detection, lossMetrics);
 
-      // Update zone status based on detection
-      let newZoneStatus = 'HEALTHY';
-      if (detection.severity === 'CRITICAL') newZoneStatus = 'CRITICAL';
-      else if (detection.severity === 'MODERATE' || detection.severity === 'WARNING') newZoneStatus = 'WARNING';
+        let newZoneStatus = 'HEALTHY';
+        if (detection.severity === 'CRITICAL') newZoneStatus = 'CRITICAL';
+        else if (detection.severity === 'MODERATE' || detection.severity === 'WARNING') newZoneStatus = 'WARNING';
 
-      if (zone.status !== newZoneStatus) {
-        zone.status = newZoneStatus;
-        await query('UPDATE monitoring_zones SET status = ? WHERE id = ?', [newZoneStatus, zone.id]);
+        if (zone.status !== newZoneStatus) {
+          zone.status = newZoneStatus;
+          await query('UPDATE monitoring_zones SET status = ? WHERE id = ?', [newZoneStatus, zone.id]);
+        }
+
+        this.publishReading(zone, reading, detection, lossMetrics);
+
+        if (detection.is_anomaly && detection.severity !== 'NORMAL') {
+          await this.handleAlertAndRecommendation(zone, comp, reading, detection, lossMetrics);
+        }
       }
-
-      // Store in memory for low-latency live polling
-      this.latestReadings[zone.id] = {
-        ...reading,
-        zone_name: zone.name,
-        zone_code: zone.code,
-        building: zone.building
-      };
-
-      this.latestDetections[zone.id] = {
-        ...detection,
-        loss_metrics: lossMetrics,
-        recorded_at: new Date().toISOString()
-      };
-
-      // Handle alerts & recommendations if anomaly
-      if (detection.is_anomaly && detection.severity !== 'NORMAL') {
-        await this.handleAlertAndRecommendation(zone, comp, reading, detection, lossMetrics);
-      }
+    } finally {
+      this.tickInProgress = false;
     }
+  }
+
+  async saveDailyEnergyEstimate(zone, comp, reading, detection, lossMetrics) {
+    const today = new Date().toISOString().slice(0, 10);
+    const records = await query('SELECT * FROM energy_loss_records WHERE zone_id = ?', [zone.id]);
+    const existing = records.find(record => {
+      const recordDate = record.date instanceof Date
+        ? record.date.toISOString().slice(0, 10)
+        : String(record.date).slice(0, 10);
+      return recordDate === today;
+    });
+    const values = [
+      detection.expected_airflow_lpm,
+      reading.airflow_lpm,
+      lossMetrics.wastedFlowLpm,
+      lossMetrics.energyLoss.dailyKwh,
+      lossMetrics.financialLoss.dailyInr,
+      lossMetrics.environmentalImpact.dailyCo2Kg,
+      24
+    ];
+
+    if (existing) {
+      await query(
+        'UPDATE energy_loss_records SET expected_flow_lpm = ?, actual_flow_lpm = ?, wasted_flow_lpm = ?, energy_wasted_kwh = ?, cost_wasted_inr = ?, co2_kg = ?, operating_hours = ? WHERE id = ?',
+        [...values, existing.id]
+      );
+      return;
+    }
+
+    await query(
+      'INSERT INTO energy_loss_records (zone_id, compressor_id, date, expected_flow_lpm, actual_flow_lpm, wasted_flow_lpm, energy_wasted_kwh, cost_wasted_inr, co2_kg, operating_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [zone.id, comp.id || null, today, ...values]
+    );
+  }
+
+  publishReading(zone, reading, detection, lossMetrics) {
+    this.latestReadings[zone.id] = {
+      ...reading,
+      zone_name: zone.name,
+      zone_code: zone.code,
+      building: zone.building
+    };
+    this.latestDetections[zone.id] = {
+      ...detection,
+      zone_id: zone.id,
+      zone_code: zone.code,
+      loss_metrics: lossMetrics,
+      recorded_at: new Date().toISOString()
+    };
   }
 
   generateZoneReading(zone, comp) {

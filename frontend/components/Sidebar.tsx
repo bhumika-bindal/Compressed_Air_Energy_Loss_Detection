@@ -22,7 +22,13 @@ const NAV_ITEMS = [
   { href: '/settings', icon: Settings, label: 'System Settings' },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({
+  mobileOpen = false,
+  onNavigate = () => {}
+}: {
+  mobileOpen?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -40,7 +46,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className={`h-screen flex flex-col bg-gray-900 border-r border-gray-800 transition-all duration-300 ${collapsed ? 'w-16' : 'w-64'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-50 h-screen flex-col bg-gray-900 border-r border-gray-800 transition-all duration-300 md:relative md:z-auto ${mobileOpen ? 'flex' : 'hidden md:flex'} ${collapsed ? 'w-16' : 'w-64'}`}>
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-gray-800">
         <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -63,6 +69,7 @@ export default function Sidebar() {
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
           return (
             <Link key={item.href} href={item.href}
+              onClick={onNavigate}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg mb-0.5 text-sm transition-all duration-150 ${
                 active
                   ? 'bg-blue-600/20 text-blue-400 border border-blue-500/20'

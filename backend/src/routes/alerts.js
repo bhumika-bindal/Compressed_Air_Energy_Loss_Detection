@@ -21,7 +21,8 @@ router.put('/:id/acknowledge', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
     const userName = req.user.name || req.user.email;
-    await query('UPDATE alerts SET status = ?, acknowledged_by = ? WHERE id = ?', ['ACKNOWLEDGED', userName, id]);
+    const result = await query('UPDATE alerts SET status = ?, acknowledged_by = ? WHERE id = ?', ['ACKNOWLEDGED', userName, id]);
+    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Alert not found.' });
     res.json({ success: true, message: 'Alert acknowledged.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -31,7 +32,8 @@ router.put('/:id/acknowledge', verifyToken, async (req, res) => {
 // PUT /api/alerts/:id/resolve
 router.put('/:id/resolve', verifyToken, async (req, res) => {
   try {
-    await query('UPDATE alerts SET status = ? WHERE id = ?', ['RESOLVED', req.params.id]);
+    const result = await query('UPDATE alerts SET status = ? WHERE id = ?', ['RESOLVED', req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Alert not found.' });
     res.json({ success: true, message: 'Alert resolved.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

@@ -6,12 +6,18 @@ import { Zap, Wind, Leaf, RefreshCw } from 'lucide-react';
 
 export default function EnergyPage() {
   const [data, setData] = useState<any>(null);
+  const [settings, setSettings] = useState<Record<string, string> | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
     try {
-      const [energy, airLoss] = await Promise.all([api.get('/analytics/energy-loss?days=14'), api.get('/analytics/air-loss')]);
+      const [energy, airLoss, systemSettings] = await Promise.all([
+        api.get('/analytics/energy-loss?days=14'),
+        api.get('/analytics/air-loss'),
+        api.get('/settings')
+      ]);
       setData({ energy: energy.data, airLoss: airLoss.data });
+      setSettings(systemSettings.data.data || {});
     } catch (e) {}
     finally { setLoading(false); }
   }, []);
@@ -21,6 +27,8 @@ export default function EnergyPage() {
   const summary = data?.energy?.summary || {};
   const records = (data?.energy?.data || []).slice(0, 14).reverse();
   const liveZones = data?.airLoss?.live || [];
+  const tariff = settings?.electricity_tariff_inr;
+  const co2Factor = settings?.co2_emission_factor_kg;
 
   return (
     <div className="p-6 space-y-6">
@@ -32,14 +40,15 @@ export default function EnergyPage() {
         <button onClick={fetchData} className="btn-secondary flex items-center gap-1"><RefreshCw size={14}/>Refresh</button>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Zap size={16} className="text-amber-400"/><span className="text-xs text-gray-400">Total Energy Wasted</span></div><div className="text-2xl font-bold text-white">{summary.totalEnergyWastedKwh} <span className="text-base text-gray-400">kWh</span></div><div className="text-xs text-gray-500 mt-1">Across {summary.recordCount} recorded periods</div></div>
-        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Wind size={16} className="text-red-400"/><span className="text-xs text-gray-400">Total Financial Loss</span></div><div className="text-2xl font-bold text-white">₹{(summary.totalCostInr || 0).toLocaleString('en-IN')} </div><div className="text-xs text-gray-500 mt-1">At ₹8.50/kWh tariff (configurable)</div></div>
-        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Leaf size={16} className="text-emerald-400"/><span className="text-xs text-gray-400">CO₂ Equivalent</span></div><div className="text-2xl font-bold text-white">{summary.totalCo2Kg} <span className="text-base text-gray-400">kg</span></div><div className="text-xs text-gray-500 mt-1">At 0.71 kg CO₂/kWh (Indian grid)</div></div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Zap size={16} className="text-amber-400"/><span className="text-xs text-gray-400">Estimated Energy Waste</span></div><div className="text-2xl font-bold text-white">{summary.totalEnergyWastedKwh ?? '—'} <span className="text-base text-gray-400">kWh</span></div><div className="text-xs text-gray-500 mt-1">Across {summary.recordCount ?? 0} stored daily estimates</div></div>
+        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Wind size={16} className="text-red-400"/><span className="text-xs text-gray-400">Estimated Financial Loss</span></div><div className="text-2xl font-bold text-white">₹{(summary.totalCostInr || 0).toLocaleString('en-IN')} </div><div className="text-xs text-gray-500 mt-1">{tariff ? `Configured tariff: ₹${tariff}/kWh` : 'Tariff unavailable'}</div></div>
+        <div className="card p-5"><div className="flex items-center gap-2 mb-2"><Leaf size={16} className="text-emerald-400"/><span className="text-xs text-gray-400">Estimated CO₂ Equivalent</span></div><div className="text-2xl font-bold text-white">{summary.totalCo2Kg ?? '—'} <span className="text-base text-gray-400">kg</span></div><div className="text-xs text-gray-500 mt-1">{co2Factor ? `Configured factor: ${co2Factor} kg CO₂/kWh` : 'Emission factor unavailable'}</div></div>
       </div>
 
       <div className="card p-5">
-        <h3 className="text-sm font-semibold text-gray-300 mb-4">Daily Energy Wastage Trend (kWh)</h3>
+        <h3 className="text-sm font-semibold text-gray-300 mb-1">Daily Estimated Energy Wastage (kWh)</h3>
+        <p className="text-xs text-gray-500 mb-4">Values are engineering estimates. Seeded historical examples and simulator data are synthetic, not plant measurements.</p>
         <ResponsiveContainer width="100%" height={220}>
           <AreaChart data={records}>
             <defs><linearGradient id="eGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/><stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/></linearGradient></defs>
@@ -53,9 +62,9 @@ export default function EnergyPage() {
       </div>
 
       {/* Live zone air loss */}
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <div className="px-5 py-3 border-b border-gray-800"><h3 className="text-sm font-semibold text-white">Live Zone Air-Loss Snapshot</h3></div>
-        <table className="w-full">
+        <table className="w-full min-w-[700px]">
           <thead className="bg-gray-800/50">
             <tr>{['Zone', 'Severity', 'Actual (L/min)', 'Expected (L/min)', 'Wasted (L/min)', 'Excess %'].map(h => <th key={h} className="table-header px-4 text-left">{h}</th>)}</tr>
           </thead>

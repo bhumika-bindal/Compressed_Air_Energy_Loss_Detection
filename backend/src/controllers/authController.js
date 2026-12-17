@@ -5,31 +5,19 @@ const env = require('../config/env');
 
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required.' });
     }
 
-    const users = await query('SELECT * FROM users WHERE email = ?', [email.toLowerCase().trim()]);
+    const users = await query('SELECT * FROM users WHERE email = ?', [email]);
     if (!users || users.length === 0) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials. User not found.' });
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     const user = users[0];
-    let isMatch = false;
-
-    // Check password
-    try {
-      isMatch = await bcrypt.compare(password, user.password_hash);
-    } catch (e) {
-      isMatch = false;
-    }
-
-    // Support demo fallback credentials
-    if (!isMatch && (password === 'admin123' || password === 'engineer123' || password === 'manager123')) {
-      isMatch = true;
-    }
-
+    const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
@@ -59,24 +47,38 @@ exports.login = async (req, res) => {
 
 exports.register = async (req, res) => {
   try {
-    const { email, password, full_name, role, department } = req.body;
-    if (!email || !password || !full_name) {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const fullName = typeof req.body.full_name === 'string' ? req.body.full_name.trim() : '';
+    const department = typeof req.body.department === 'string' ? req.body.department.trim() : '';
+    if (!email || !password || !fullName) {
       return res.status(400).json({ success: false, message: 'Email, password, and full name are required.' });
     }
+    if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Provide a valid email address (maximum 120 characters).' });
+    }
+    if (password.length < 12 || password.length > 128) {
+      return res.status(400).json({ success: false, message: 'Password must be between 12 and 128 characters.' });
+    }
+    if (fullName.length > 120 || department.length > 100) {
+      return res.status(400).json({ success: false, message: 'Name or department exceeds the allowed length.' });
+    }
 
-    const existing = await query('SELECT id FROM users WHERE email = ?', [email.toLowerCase().trim()]);
+    const existing = await query('SELECT id FROM users WHERE email = ?', [email]);
     if (existing && existing.length > 0) {
       return res.status(409).json({ success: false, message: 'User already exists with this email address.' });
     }
 
     const hash = await bcrypt.hash(password, 10);
+    const role = 'Operator';
+    const userDepartment = department || 'Industrial Operations';
     const result = await query(
       'INSERT INTO users (email, password_hash, full_name, role, department) VALUES (?, ?, ?, ?, ?)',
-      [email.toLowerCase().trim(), hash, full_name, role || 'Operator', department || 'Industrial Operations']
+      [email, hash, fullName, role, userDepartment]
     );
 
     const token = jwt.sign(
-      { id: result.insertId, email, role: role || 'Operator', name: full_name },
+      { id: result.insertId, email, role, name: fullName },
       env.JWT_SECRET,
       { expiresIn: env.JWT_EXPIRES_IN }
     );
@@ -88,9 +90,9 @@ exports.register = async (req, res) => {
       user: {
         id: result.insertId,
         email,
-        full_name,
-        role: role || 'Operator',
-        department: department || 'Industrial Operations'
+        full_name: fullName,
+        role,
+        department: userDepartment
       }
     });
   } catch (err) {

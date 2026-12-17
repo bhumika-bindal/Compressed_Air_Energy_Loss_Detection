@@ -1,8 +1,5 @@
 const mysql = require('mysql2/promise');
 const env = require('./env');
-const fs = require('fs');
-const path = require('path');
-const bcrypt = require('bcryptjs');
 
 let pool = null;
 let isMySqlConnected = false;
@@ -40,15 +37,8 @@ const autoIds = {
 };
 
 async function seedMemoryStore() {
-  const hash = await bcrypt.hash('admin123', 10);
-  const engHash = await bcrypt.hash('engineer123', 10);
-
-  memoryStore.users = [
-    { id: 1, email: 'admin@hcl-energy.com', password_hash: hash, full_name: 'Dr. Arvind Sharma', role: 'Plant_Manager', department: 'Operations Strategy' },
-    { id: 2, email: 'engineer@hcl-energy.com', password_hash: engHash, full_name: 'Bhumika Bindal', role: 'Energy_Engineer', department: 'Plant Utilities & Automation' },
-    { id: 3, email: 'maintenance@hcl-energy.com', password_hash: hash, full_name: 'Rajesh Verma', role: 'Maintenance_Lead', department: 'Mechanical Systems' }
-  ];
-  autoIds.users = 4;
+  memoryStore.users = [];
+  autoIds.users = 1;
 
   memoryStore.compressors = [
     { id: 1, code: 'CMP-01', name: 'Atlas Copco GA 75+ VSD', location: 'Compressor Bay A - Main Utility', rated_capacity_cfm: 525.0, operating_pressure_bar: 7.2, power_rating_kw: 75.0, specific_energy_sec: 0.1180, status: 'RUNNING', installation_date: '2022-03-15', last_service_date: '2026-08-10' },
@@ -78,9 +68,10 @@ async function seedMemoryStore() {
     { id: 2, key_name: 'co2_emission_factor_kg', key_value: '0.71', description: 'Average grid carbon intensity in kg CO2 per kWh' },
     { id: 3, key_name: 'compressor_default_sec', key_value: '0.1200', description: 'Nominal specific energy consumption (kWh per cubic meter)' },
     { id: 4, key_name: 'simulation_active', key_value: '1', description: 'Telemetry generation loop flag' },
-    { id: 5, key_name: 'alert_cooldown_mins', key_value: '15', description: 'Minutes between repeat alerts' }
+    { id: 5, key_name: 'alert_cooldown_mins', key_value: '15', description: 'Minutes between repeat alerts' },
+    { id: 6, key_name: 'simulation_interval_ms', key_value: String(env.SIMULATION_INTERVAL_MS), description: 'Sensor telemetry interval in milliseconds' }
   ];
-  autoIds.system_settings = 6;
+  autoIds.system_settings = 7;
 
   memoryStore.alerts = [
     { id: 1, zone_id: 3, compressor_id: 1, category: 'CRITICAL_LEAK', severity: 'CRITICAL', title: 'Severe Continuous Leak Detected in Zone 03', message: 'Zone 03 (Pneumatic Conveyor) airflow exceeded baseline by 46% (685 L/min vs 380 baseline) with line pressure sagging to 5.75 bar.', status: 'UNREAD', acknowledged_by: null, created_at: new Date(Date.now() - 3600000).toISOString() },
@@ -137,31 +128,20 @@ async function initializeDatabase() {
     console.log('✅ [Database] MySQL Connection established successfully!');
     isMySqlConnected = true;
 
-    // Run schema if needed
-    const schemaPath = path.join(__dirname, '../../../database/schema.sql');
-    if (fs.existsSync(schemaPath)) {
-      const sql = fs.readFileSync(schemaPath, 'utf8');
-      const statements = sql.split(';').filter(s => s.trim().length > 0);
-      for (const statement of statements) {
-        try {
-          await pool.query(statement);
-        } catch (e) {
-          // ignore already exists errors
-        }
-      }
-      console.log('✅ [Database] MySQL schema verified.');
-    }
     connection.release();
   } catch (err) {
-    console.warn(`⚠️ [Database] MySQL Server is currently unreachable (${err.message}).`);
-    console.log('🛡️ [Database] Switching to Embedded High-Performance Relational Engine to ensure seamless system operation.');
+    console.warn(`[Database] MySQL unavailable (${err.code || 'connection error'}); using volatile in-memory demo storage.`);
     isMySqlConnected = false;
+    if (pool) {
+      await pool.end().catch(() => {});
+      pool = null;
+    }
     await seedMemoryStore();
-    console.log('✅ [Database] Embedded relational store loaded with industrial seed data (5 compressors, 10 zones, telemetry, alerts).');
+    console.warn('[Database] Changes in this mode are lost when the process stops.');
   }
 }
 
-// Universal Query Interface that executes seamlessly on MySQL or Embedded Store
+// Small SQL subset used by this application when MySQL is unavailable.
 async function query(sql, params = []) {
   if (isMySqlConnected && pool) {
     try {
@@ -173,195 +153,101 @@ async function query(sql, params = []) {
     }
   }
 
-  // --- Embedded Query Handler (Translates standard SQL operations) ---
   const sqlClean = sql.trim();
-  const lower = sqlClean.toLowerCase();
+  const tableName = sqlClean.match(/(?:FROM|INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/i)?.[1]?.toLowerCase();
+  if (!tableName || !Object.prototype.hasOwnProperty.call(memoryStore, tableName)) {
+    throw new Error(`In-memory storage does not support this query: ${sqlClean}`);
+  }
+  const records = memoryStore[tableName];
 
-  // 1. SELECT queries
-  if (lower.startsWith('select')) {
-    // Determine target table
-    const fromMatch = lower.match(/from\s+([a-z_]+)/);
-    if (!fromMatch) return [];
-    const tableName = fromMatch[1];
-    const records = memoryStore[tableName] || [];
-
-    // Filter by ID if "where id = ?" or "where code = ?" or "where email = ?"
-    if (lower.includes('where')) {
-      if (lower.includes('where email = ?') || lower.includes('where email =')) {
-        const email = params[0];
-        return records.filter(r => r.email === email);
-      }
-      if (lower.includes('where id = ?')) {
-        const id = parseInt(params[0], 10);
-        return records.filter(r => r.id === id);
-      }
-      if (lower.includes('where zone_id = ?')) {
-        const zoneId = parseInt(params[0], 10);
-        return records.filter(r => r.zone_id === zoneId);
-      }
-      if (lower.includes('where compressor_id = ?')) {
-        const compId = parseInt(params[0], 10);
-        return records.filter(r => r.compressor_id === compId);
-      }
-      if (lower.includes('where status = ?')) {
-        const status = params[0];
-        return records.filter(r => r.status === status);
-      }
-      if (lower.includes('where key_name = ?')) {
-        const keyName = params[0];
-        return records.filter(r => r.key_name === keyName);
-      }
+  if (/^SELECT\b/i.test(sqlClean)) {
+    let result = records.slice();
+    const where = sqlClean.match(/\bWHERE\s+([a-z_]+)\s*=\s*\?/i);
+    if (where) {
+      const parameterIndex = (sqlClean.slice(0, where.index).match(/\?/g) || []).length;
+      const expected = params[parameterIndex];
+      result = result.filter(record => String(record[where[1]]) === String(expected));
     }
-
-    // Handle ORDER BY / LIMIT
-    let result = [...records];
-    if (lower.includes('order by')) {
-      if (lower.includes('created_at desc') || lower.includes('recorded_at desc') || lower.includes('id desc')) {
-        result.sort((a, b) => (b.id || 0) - (a.id || 0));
-      }
-      if (lower.includes('maintenance_priority asc')) {
-        result.sort((a, b) => (a.maintenance_priority || 3) - (b.maintenance_priority || 3));
-      }
+    const order = sqlClean.match(/\bORDER BY\s+([a-z_]+)(?:\s+(ASC|DESC))?/i);
+    if (order) {
+      const key = order[1];
+      const direction = order[2]?.toUpperCase() === 'DESC' ? -1 : 1;
+      result.sort((a, b) => {
+        const left = a[key];
+        const right = b[key];
+        if (left == null || right == null) return left == null ? 1 : -1;
+        const numeric = Number(left) - Number(right);
+        const comparison = Number.isNaN(numeric) ? String(left).localeCompare(String(right)) : numeric;
+        return comparison * direction;
+      });
     }
-
-    const limitMatch = lower.match(/limit\s+(\d+)/);
-    if (limitMatch) {
-      const limit = parseInt(limitMatch[1], 10);
-      result = result.slice(0, limit);
+    const limit = sqlClean.match(/\bLIMIT\s+(\d+)/i);
+    result = limit ? result.slice(0, Number(limit[1])) : result;
+    const projection = sqlClean.match(/^SELECT\s+(.+?)\s+FROM\b/i)?.[1]?.trim();
+    if (projection && projection !== '*') {
+      const columns = projection.split(',').map(column => column.trim().split(/\s+AS\s+/i)[0].replace(/`/g, ''));
+      return result.map(record => Object.fromEntries(columns.map(column => [column, record[column]])));
     }
-
     return result;
   }
 
-  // 2. INSERT queries
-  if (lower.startsWith('insert into')) {
-    const tableMatch = lower.match(/insert into\s+([a-z_]+)/);
-    if (!tableMatch) return { insertId: 1, affectedRows: 1 };
-    const tableName = tableMatch[1];
-    const newId = autoIds[tableName] ? autoIds[tableName]++ : Date.now();
-
-    // Map common inserts
-    const newRecord = { id: newId, created_at: new Date().toISOString() };
-    if (tableName === 'sensor_readings') {
-      newRecord.zone_id = params[0];
-      newRecord.compressor_id = params[1];
-      newRecord.pressure_bar = params[2];
-      newRecord.airflow_lpm = params[3];
-      newRecord.power_kw = params[4];
-      newRecord.temperature_c = params[5];
-      newRecord.runtime_hours = params[6];
-      newRecord.production_load_pct = params[7];
-      newRecord.is_simulated = params[8] !== undefined ? params[8] : 1;
-      newRecord.recorded_at = new Date().toISOString();
-    } else if (tableName === 'detection_results') {
-      newRecord.reading_id = params[0];
-      newRecord.zone_id = params[1];
-      newRecord.compressor_id = params[2];
-      newRecord.is_anomaly = params[3];
-      newRecord.anomaly_score = params[4];
-      newRecord.leak_probability = params[5];
-      newRecord.severity = params[6];
-      newRecord.pattern_explanation = params[7];
-      newRecord.model_used = params[8] || 'Hybrid_v1';
-    } else if (tableName === 'alerts') {
-      newRecord.zone_id = params[0];
-      newRecord.compressor_id = params[1];
-      newRecord.category = params[2];
-      newRecord.severity = params[3];
-      newRecord.title = params[4];
-      newRecord.message = params[5];
-      newRecord.status = 'UNREAD';
-      newRecord.acknowledged_by = null;
-      newRecord.acknowledged_at = null;
-    } else if (tableName === 'maintenance_recommendations') {
-      newRecord.zone_id = params[0];
-      newRecord.compressor_id = params[1];
-      newRecord.issue_title = params[2];
-      newRecord.probable_cause = params[3];
-      newRecord.recommended_action = params[4];
-      newRecord.severity = params[5];
-      newRecord.maintenance_priority = params[6];
-      newRecord.estimated_monthly_loss_inr = params[7];
-      newRecord.estimated_repair_cost_inr = params[8];
-      newRecord.roi_payback_days = params[9];
-      newRecord.status = 'PENDING';
-    } else if (tableName === 'compressors') {
-      newRecord.code = params[0];
-      newRecord.name = params[1];
-      newRecord.location = params[2];
-      newRecord.rated_capacity_cfm = params[3];
-      newRecord.operating_pressure_bar = params[4];
-      newRecord.power_rating_kw = params[5];
-      newRecord.specific_energy_sec = params[6] || 0.12;
-      newRecord.status = params[7] || 'RUNNING';
-    } else if (tableName === 'users') {
-      newRecord.email = params[0];
-      newRecord.password_hash = params[1];
-      newRecord.full_name = params[2];
-      newRecord.role = params[3] || 'Operator';
-      newRecord.department = params[4] || 'Industrial Operations';
+  if (/^INSERT INTO\b/i.test(sqlClean)) {
+    const insert = sqlClean.match(/^INSERT INTO\s+[a-z_]+\s*\(([^)]+)\)/i);
+    if (!insert) throw new Error(`Unsupported in-memory insert: ${sqlClean}`);
+    const columns = insert[1].split(',').map(column => column.trim().replace(/`/g, ''));
+    const id = autoIds[tableName]++;
+    const now = new Date().toISOString();
+    const record = { id, created_at: now };
+    columns.forEach((column, index) => { record[column] = params[index]; });
+    if (tableName === 'sensor_readings') record.recorded_at = now;
+    if (tableName === 'alerts') {
+      record.status = 'UNREAD';
+      record.acknowledged_by = null;
+      record.acknowledged_at = null;
     }
-
-    if (!memoryStore[tableName]) memoryStore[tableName] = [];
-    memoryStore[tableName].push(newRecord);
-    return { insertId: newId, affectedRows: 1 };
+    if (tableName === 'maintenance_recommendations') record.status = 'PENDING';
+    records.push(record);
+    return { insertId: id, affectedRows: 1 };
   }
 
-  // 3. UPDATE queries
-  if (lower.startsWith('update')) {
-    const tableMatch = lower.match(/update\s+([a-z_]+)/);
-    if (!tableMatch) return { affectedRows: 0 };
-    const tableName = tableMatch[1];
-    const records = memoryStore[tableName] || [];
-
-    if (lower.includes('where id = ?')) {
-      const id = parseInt(params[params.length - 1], 10);
-      const rec = records.find(r => r.id === id);
-      if (rec) {
-        if (tableName === 'alerts') {
-          if (lower.includes('status = ?') && lower.includes('acknowledged_by = ?')) {
-            rec.status = params[0];
-            rec.acknowledged_by = params[1];
-            rec.acknowledged_at = new Date().toISOString();
-          } else if (lower.includes('status = ?')) {
-            rec.status = params[0];
-          }
-        } else if (tableName === 'maintenance_recommendations') {
-          if (lower.includes('status = ?')) rec.status = params[0];
-        } else if (tableName === 'monitoring_zones') {
-          if (lower.includes('status = ?')) rec.status = params[0];
-        } else if (tableName === 'compressors') {
-          if (lower.includes('status = ?')) rec.status = params[0];
-        }
-        return { affectedRows: 1 };
-      }
+  if (/^UPDATE\b/i.test(sqlClean)) {
+    const update = sqlClean.match(/^UPDATE\s+[a-z_]+\s+SET\s+(.+?)\s+WHERE\s+([a-z_]+)\s*=\s*\?/i);
+    if (!update) throw new Error(`Unsupported in-memory update: ${sqlClean}`);
+    const assignments = [...update[1].matchAll(/([a-z_]+)\s*=\s*\?/gi)];
+    const whereIndex = (sqlClean.slice(0, update.index + update[0].lastIndexOf('WHERE')).match(/\?/g) || []).length;
+    const target = params[whereIndex];
+    const record = records.find(item => String(item[update[2]]) === String(target));
+    if (!record) return { affectedRows: 0 };
+    assignments.forEach((assignment, index) => { record[assignment[1]] = params[index]; });
+    if (tableName === 'alerts' && assignments.some(item => item[1].toLowerCase() === 'acknowledged_by')) {
+      record.acknowledged_at = new Date().toISOString();
     }
     return { affectedRows: 1 };
   }
 
-  // 4. DELETE queries
-  if (lower.startsWith('delete from')) {
-    const tableMatch = lower.match(/delete from\s+([a-z_]+)/);
-    if (!tableMatch) return { affectedRows: 0 };
-    const tableName = tableMatch[1];
-    if (lower.includes('where id = ?')) {
-      const id = parseInt(params[0], 10);
-      const idx = memoryStore[tableName].findIndex(r => r.id === id);
-      if (idx !== -1) {
-        memoryStore[tableName].splice(idx, 1);
-        return { affectedRows: 1 };
-      }
+  if (/^DELETE FROM\b/i.test(sqlClean)) {
+    const deletion = sqlClean.match(/^DELETE FROM\s+[a-z_]+\s+WHERE\s+([a-z_]+)\s*=\s*\?/i);
+    if (!deletion) throw new Error(`Unsupported in-memory delete: ${sqlClean}`);
+    const index = records.findIndex(item => String(item[deletion[1]]) === String(params[0]));
+    if (index < 0) return { affectedRows: 0 };
+    const [deleted] = records.splice(index, 1);
+    if (tableName === 'compressors') {
+      ['monitoring_zones', 'sensor_readings', 'detection_results', 'leakage_events', 'energy_loss_records', 'maintenance_recommendations', 'alerts']
+        .forEach(name => memoryStore[name].forEach(record => {
+          if (String(record.compressor_id) === String(deleted.id)) record.compressor_id = null;
+        }));
     }
-    return { affectedRows: 0 };
+    return { affectedRows: 1 };
   }
 
-  return [];
+  throw new Error(`Unsupported in-memory query: ${sqlClean}`);
 }
 
 module.exports = {
   initializeDatabase,
   query,
   getIsMySqlConnected: () => isMySqlConnected,
+  getStorageMode: () => isMySqlConnected ? 'mysql' : 'volatile-memory',
   getMemoryStore: () => memoryStore
 };
 

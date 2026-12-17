@@ -1,4 +1,10 @@
 {
+  "evaluation": {
+    "data_source": "synthetic-generated",
+    "method": "stratified 80/20 train/test split from generated telemetry",
+    "random_seed": 42,
+    "represents_industrial_measurements": false
+  },
   "dataset": {
     "total_samples": 8000,
     "train_samples": 6400,

@@ -45,7 +45,7 @@ export default function RecommendationsPage() {
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           { label: 'Total Recommendations', val: recs.length },
           { label: 'Pending', val: recs.filter(r => r.status === 'PENDING').length },

@@ -39,7 +39,7 @@ def extract_features(df: pd.DataFrame, baseline_flow_lpm: float = 380.0, baselin
     df['pressure_drop_pct'] = np.maximum(0.0, (baseline_pressure_bar - df['pressure_bar']) / baseline_pressure_bar * 100.0)
 
     # 3. Expected airflow based on production load
-    # Assumes baseline_flow is at 50% load; flow scales linearly with load
+    # Assumes baseline_flow is reference flow at 100% load, with 30% minimum demand
     expected_flow = baseline_flow_lpm * (0.3 + 0.7 * (df['production_load_pct'] / 100.0))
     df['expected_airflow_lpm'] = expected_flow
     df['flow_excess_pct'] = ((df['airflow_lpm'] - expected_flow) / expected_flow) * 100.0

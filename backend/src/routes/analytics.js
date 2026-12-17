@@ -39,32 +39,45 @@ router.get('/financial-loss', verifyToken, async (req, res) => {
   try {
     const records = await query('SELECT * FROM energy_loss_records ORDER BY id DESC');
     const zones = await query('SELECT id, name, code FROM monitoring_zones');
+    const dateOf = record => record.date instanceof Date
+      ? record.date.toISOString().slice(0, 10)
+      : String(record.date || '').slice(0, 10);
+    const cutoff = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+    const recentRecords = records.filter(record => dateOf(record) >= cutoff);
+    const recentCost = recentRecords.reduce((sum, record) => sum + Number(record.cost_wasted_inr || 0), 0);
 
     // Zone-wise aggregation
     const zoneMap = {};
     for (const r of records) {
       if (!zoneMap[r.zone_id]) {
         const zone = zones.find(z => z.id === r.zone_id) || { name: 'Unknown', code: '-' };
-        zoneMap[r.zone_id] = { zone_id: r.zone_id, zone_name: zone.name, zone_code: zone.code, totalCostInr: 0, totalKwh: 0, totalCo2: 0 };
+        zoneMap[r.zone_id] = { zone_id: r.zone_id, zone_name: zone.name, zone_code: zone.code, totalCostInr: 0, totalKwh: 0, totalCo2: 0, dates: new Set() };
       }
       zoneMap[r.zone_id].totalCostInr += Number(r.cost_wasted_inr || 0);
       zoneMap[r.zone_id].totalKwh += Number(r.energy_wasted_kwh || 0);
       zoneMap[r.zone_id].totalCo2 += Number(r.co2_kg || 0);
+      zoneMap[r.zone_id].dates.add(dateOf(r));
     }
 
-    const zoneSummary = Object.values(zoneMap).map(z => ({
-      ...z,
-      totalCostInr: Number(z.totalCostInr.toFixed(2)),
-      totalKwh: Number(z.totalKwh.toFixed(2)),
-      totalCo2: Number(z.totalCo2.toFixed(2)),
-      monthlyCostInr: Number((z.totalCostInr * 30 / Math.max(records.length, 1)).toFixed(2))
-    }));
+    const zoneSummary = Object.values(zoneMap).map(z => {
+      const { dates, ...summary } = z;
+      return {
+        ...summary,
+        totalCostInr: Number(z.totalCostInr.toFixed(2)),
+        totalKwh: Number(z.totalKwh.toFixed(2)),
+        totalCo2: Number(z.totalCo2.toFixed(2)),
+        monthlyCostInr: Number((z.totalCostInr * 30 / Math.max(dates.size, 1)).toFixed(2))
+      };
+    });
 
     const grandTotal = zoneSummary.reduce((s, z) => s + z.totalCostInr, 0);
 
     res.json({
       success: true,
       grandTotalInr: Number(grandTotal.toFixed(2)),
+      estimatedDailyCostInr: Number((recentCost / 7).toFixed(2)),
+      estimatedMonthlyCostInr: Number((recentCost / 7 * 30).toFixed(2)),
+      estimateWindowDays: 7,
       zoneSummary,
       data: records
     });

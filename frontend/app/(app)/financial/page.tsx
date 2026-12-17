@@ -21,10 +21,10 @@ export default function FinancialPage() {
 
   const grandTotal = data?.grandTotalInr || 0;
   const zones = data?.zoneSummary || [];
-  const dailyLoss = grandTotal / 7;
-  const monthlyLoss = dailyLoss * 30;
+  const dailyLoss = data?.estimatedDailyCostInr || 0;
+  const monthlyLoss = data?.estimatedMonthlyCostInr || 0;
   const roiCost = Number(repairCost) || 0;
-  const paybackDays = roiCost > 0 ? (roiCost / Math.max(1, dailyLoss)).toFixed(1) : '—';
+  const paybackDays = roiCost > 0 && dailyLoss > 0 ? (roiCost / dailyLoss).toFixed(1) : '—';
   const annualSavings = dailyLoss * 365;
 
   return (
@@ -32,16 +32,16 @@ export default function FinancialPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Financial Impact & ROI Calculator</h1>
-          <p className="text-gray-400 text-sm mt-1">Engineering estimates based on configured electricity tariff and SEC values</p>
+          <p className="text-gray-400 text-sm mt-1">Estimates from stored daily loss records; payback is unavailable when no recent loss data exists</p>
         </div>
         <button onClick={fetchData} className="btn-secondary flex items-center gap-1"><RefreshCw size={14}/>Refresh</button>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           { label: 'Est. Daily Loss', val: `₹${dailyLoss.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'Per day' },
           { label: 'Est. Monthly Loss', val: `₹${monthlyLoss.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'Per month' },
-          { label: 'Est. Annual Projection', val: `₹${annualSavings.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'If unresolved' },
+          { label: 'Est. Annual Projection', val: `₹${annualSavings.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: 'If unresolved · recent 7-day average' },
           { label: 'Active Leak Zones', val: zones.filter((z: any) => z.totalCostInr > 0).length, sub: `Of ${zones.length} total zones` }
         ].map(item => (
           <div key={item.label} className="card p-5">
@@ -53,9 +53,9 @@ export default function FinancialPage() {
       </div>
 
       {/* Zone Financial Table */}
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <div className="px-5 py-3 border-b border-gray-800"><h3 className="text-sm font-semibold text-white">Zone-wise Financial Loss Breakdown</h3></div>
-        <table className="w-full">
+        <table className="w-full min-w-[640px]">
           <thead className="bg-gray-800/50">
             <tr>{['Zone', 'Total Loss (₹)', 'Energy Wasted (kWh)', 'CO₂ (kg)', 'Priority'].map(h => <th key={h} className="table-header px-4 text-left">{h}</th>)}</tr>
           </thead>
@@ -78,7 +78,8 @@ export default function FinancialPage() {
       {/* ROI Calculator */}
       <div className="card p-5">
         <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2"><TrendingDown size={16} className="text-emerald-400"/>Repair ROI Calculator</h3>
-        <div className="grid grid-cols-2 gap-6">
+        <p className="text-xs text-gray-500 mb-4">Projection uses the recent seven-day average from estimated loss records; it is not a guaranteed saving.</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="text-sm text-gray-300 font-medium">Estimated Repair Cost (₹)</label>
             <input type="number" className="input w-full mt-2" value={repairCost} onChange={e => setRepairCost(e.target.value)} placeholder="Enter repair cost in INR" />

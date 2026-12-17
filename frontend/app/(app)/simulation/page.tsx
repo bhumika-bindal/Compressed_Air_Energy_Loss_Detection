@@ -50,7 +50,7 @@ export default function SimulationPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Live Sensor Monitoring</h1>
-          <p className="text-gray-400 text-sm mt-1">Simulated IoT telemetry — Not connected to physical hardware</p>
+          <p className="text-gray-400 text-sm mt-1">Simulator and authenticated sensor submissions; source is identified per reading</p>
         </div>
         <button onClick={fetchStatus} className="btn-secondary flex items-center gap-1"><RefreshCw size={14} />Refresh</button>
       </div>
@@ -90,25 +90,25 @@ export default function SimulationPage() {
       </div>
 
       {/* Live Readings Table */}
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
           <Zap size={16} className="text-amber-400" />
           <h3 className="text-sm font-semibold text-white">Live Zone Telemetry</h3>
           <span className="ml-auto text-xs text-gray-500">{readings.length} zones</span>
         </div>
-        <table className="w-full">
+        <table className="w-full min-w-[1050px]">
           <thead className="bg-gray-800/50">
             <tr>
-              {['Zone', 'Building', 'Pressure (bar)', 'Airflow (L/min)', 'Power (kW)', 'Temp (°C)', 'Load %', 'AI Status', 'Leak Prob'].map(h => (
+              {['Zone', 'Building', 'Pressure (bar)', 'Airflow (L/min)', 'Power (kW)', 'Temp (°C)', 'Load %', 'AI Status', 'Leak Score', 'Source'].map(h => (
                 <th key={h} className="table-header px-4 text-left">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="table-cell px-4 text-center text-gray-500">Loading telemetry…</td></tr>
+              <tr><td colSpan={10} className="table-cell px-4 text-center text-gray-500">Loading telemetry…</td></tr>
             ) : readings.length === 0 ? (
-              <tr><td colSpan={9} className="table-cell px-4 text-center text-gray-500">Start the simulation to receive live telemetry.</td></tr>
+              <tr><td colSpan={10} className="table-cell px-4 text-center text-gray-500">Start the simulation or submit an authenticated sensor reading to receive telemetry.</td></tr>
             ) : readings.map((r: any) => {
               const det = detections.find((d: any) => d.zone_id === r.zone_id) || {};
               const sev = det.severity || 'NORMAL';
@@ -132,6 +132,7 @@ export default function SimulationPage() {
                       {det.leak_probability ? (det.leak_probability * 100).toFixed(0) + '%' : '—'}
                     </span>
                   </td>
+                  <td className="table-cell px-4 text-xs text-gray-400">{r.is_simulated ? 'SIMULATED' : 'MEASURED'}</td>
                 </tr>
               );
             })}

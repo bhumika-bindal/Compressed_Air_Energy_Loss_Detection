@@ -66,7 +66,9 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">System Overview Dashboard</h1>
-          <p className="text-gray-400 text-sm mt-1">Real-time compressed-air energy intelligence · Live telemetry active</p>
+          <p className="text-gray-400 text-sm mt-1">
+            Estimated compressed-air loss insights · {data?.simulationStatus?.isRunning ? 'Telemetry running' : 'Latest stored estimates'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <div className={`w-2 h-2 rounded-full animate-pulse ${data?.simulationStatus?.isRunning ? 'bg-emerald-400' : 'bg-gray-500'}`} />
@@ -77,15 +79,15 @@ export default function DashboardPage() {
       {/* KPI Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPICard title="Active Compressors" value={kpis.activeCompressors} unit={`/ ${kpis.totalCompressors}`} icon={Cpu} color="bg-blue-600" sub="Currently running" />
-        <KPICard title="System Efficiency" value={kpis.systemEfficiency} unit="%" icon={TrendingUp} color={kpis.systemEfficiency > 75 ? 'bg-emerald-600' : 'bg-amber-600'} sub={`${kpis.healthyZones}/${kpis.totalZones} zones healthy`} />
+        <KPICard title="Healthy Zone Share" value={kpis.systemEfficiency} unit="%" icon={TrendingUp} color={kpis.systemEfficiency > 75 ? 'bg-emerald-600' : 'bg-amber-600'} sub={`${kpis.healthyZones}/${kpis.totalZones} zones currently healthy`} />
         <KPICard title="Critical Alerts" value={kpis.criticalAlerts} unit="" icon={AlertTriangle} color={kpis.criticalAlerts > 0 ? 'bg-red-600' : 'bg-emerald-600'} sub={`${kpis.unreadAlerts} unread total`} />
         <KPICard title="Daily Energy Waste" value={kpis.dailyEnergyWastedKwh} unit="kWh" icon={Zap} color="bg-amber-600" sub="Engineering estimate" />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPICard title="Est. Monthly Loss" value={`₹${(kpis.monthlyFinancialLossInr || 0).toLocaleString('en-IN')}`} unit="" icon={DollarSign} color="bg-red-700" sub="Based on configured tariff" />
-        <KPICard title="Total Air Leaked" value={kpis.totalLeakRateLpm} unit="L/min" icon={Wind} color="bg-purple-600" sub="Avg wasted flow rate" />
-        <KPICard title="CO₂ Saved Potential" value={kpis.totalCo2Kg} unit="kg" icon={Leaf} color="bg-teal-600" sub="If leaks are fixed" />
+        <KPICard title="Estimated Excess Flow" value={kpis.totalLeakRateLpm} unit="L/min" icon={Wind} color="bg-purple-600" sub="Average from stored loss records" />
+        <KPICard title="Estimated CO₂e Emissions" value={kpis.totalCo2Kg} unit="kg" icon={Leaf} color="bg-teal-600" sub="Associated with recorded losses" />
         <KPICard title="Zones Monitored" value={kpis.totalZones} unit="" icon={Activity} color="bg-indigo-600" sub={`${kpis.criticalZones} critical · ${kpis.warningZones} warning`} />
       </div>
 

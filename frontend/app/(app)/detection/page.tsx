@@ -16,14 +16,23 @@ export default function DetectionPage() {
   const [metrics, setMetrics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL');
+  const [metricsError, setMetricsError] = useState('');
 
   const fetchData = useCallback(async () => {
-    try {
-      const [dRes, mRes] = await Promise.all([api.get('/detection/results?latest=1'), api.get('/detection/metrics')]);
-      setDetections(dRes.data.data || []);
-      setMetrics(mRes.data.data || null);
-    } catch (e) {}
-    finally { setLoading(false); }
+    const [detectionsResult, metricsResult] = await Promise.allSettled([
+      api.get('/detection/results?latest=1'),
+      api.get('/detection/metrics')
+    ]);
+    if (detectionsResult.status === 'fulfilled') {
+      setDetections(detectionsResult.value.data.data || []);
+    }
+    if (metricsResult.status === 'fulfilled') {
+      setMetrics(metricsResult.value.data.data || null);
+      setMetricsError('');
+    } else {
+      setMetricsError('Evaluation metrics unavailable. Start the Python ML service to load verified model metrics.');
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -39,13 +48,16 @@ export default function DetectionPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">AI Leak Detection Studio</h1>
-          <p className="text-gray-400 text-sm mt-1">Isolation Forest + Random Forest hybrid anomaly detection · Real-time inference</p>
+          <p className="text-gray-400 text-sm mt-1">Isolation Forest + Random Forest hybrid anomaly detection · Synthetic-data evaluation</p>
         </div>
         <button onClick={fetchData} className="btn-secondary flex items-center gap-1"><RefreshCw size={14} />Refresh</button>
       </div>
 
       {/* Model Metrics Cards */}
+      {metricsError && <div role="status" className="card p-4 text-sm text-amber-300">{metricsError}</div>}
       {metrics && (
+        <>
+        <p className="text-xs text-gray-500">Evaluation uses a generated synthetic dataset and held-out split; it does not represent measured plant performance.</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="card p-4">
             <div className="text-xs text-gray-400 mb-1">Isolation Forest F1</div>
@@ -65,9 +77,10 @@ export default function DetectionPage() {
           <div className="card p-4">
             <div className="text-xs text-gray-400 mb-1">Training Dataset</div>
             <div className="text-xl font-bold text-white">{(metrics.dataset?.total_samples || 0).toLocaleString()}</div>
-            <div className="text-xs text-gray-500 mt-1">Synthetic industrial telemetry</div>
+            <div className="text-xs text-gray-500 mt-1">Synthetic samples · {metrics.dataset?.test_samples || 0} held out</div>
           </div>
         </div>
+        </>
       )}
 
       {/* Top feature importance */}
@@ -109,16 +122,17 @@ export default function DetectionPage() {
                 <div className="flex items-center gap-2 mb-2">
                   <span className={`text-xs font-bold px-2 py-0.5 rounded border ${SEV_COLOR[d.severity]}`}>{d.severity}</span>
                   <span className="text-xs text-gray-400 font-mono">{d.predicted_class?.replace('_', ' ')}</span>
-                  <span className="text-xs text-gray-500">Zone ID: {d.zone_id}</span>
+                  <span className="text-xs text-gray-500">{d.zone_code || `Zone ID: ${d.zone_id}`}</span>
+                  {d.engine === 'rule-fallback' && <span className="text-xs text-amber-300">Rule fallback · ML offline</span>}
                 </div>
                 <p className="text-sm text-gray-200">{d.pattern_explanation}</p>
               </div>
               <div className="text-right flex-shrink-0">
-                <div className="text-xs text-gray-400">Leak Probability</div>
+                <div className="text-xs text-gray-400">Model Leak Score</div>
                 <div className={`text-2xl font-bold ${d.leak_probability > 0.7 ? 'text-red-400' : d.leak_probability > 0.3 ? 'text-amber-400' : 'text-emerald-400'}`}>
                   {((d.leak_probability || 0) * 100).toFixed(0)}%
                 </div>
-                <div className="text-xs text-gray-500">Anomaly Score: {((d.anomaly_score || 0) * 100).toFixed(0)}%</div>
+                <div className="text-xs text-gray-500">Uncalibrated anomaly score: {((d.anomaly_score || 0) * 100).toFixed(0)}%</div>
               </div>
             </div>
             <div className="grid grid-cols-4 gap-3 mt-4 pt-4 border-t border-gray-800/50">

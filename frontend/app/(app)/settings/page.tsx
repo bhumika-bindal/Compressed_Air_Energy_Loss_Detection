@@ -47,13 +47,16 @@ export default function SettingsPage() {
             const meta = SETTING_META[key];
             if (!meta) return null;
             return (
-              <div key={key} className="flex items-center gap-4">
+              <div key={key} className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
                 <div className="flex-1">
                   <label className="text-sm font-medium text-gray-200">{meta.label}</label>
                   <p className="text-xs text-gray-500 mt-0.5">{meta.desc}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
+                    type="number"
+                    min={key === 'electricity_tariff_inr' || key === 'co2_emission_factor_kg' ? '0' : key === 'compressor_default_sec' ? '0.0001' : '1'}
+                    step={key === 'simulation_interval_ms' || key === 'alert_cooldown_mins' ? '1' : key === 'compressor_default_sec' ? '0.0001' : '0.01'}
                     className="input w-36 text-right font-mono"
                     value={value}
                     onChange={e => setSettings(s => ({ ...s, [key]: e.target.value }))}
@@ -77,11 +80,11 @@ export default function SettingsPage() {
             ['Project', 'AI-Based Compressed-Air Energy Loss Detection & Optimization System'],
             ['Version', '1.0.0 · HCL Industry-Academia 2026'],
             ['Frontend', 'Next.js 15 · React 18 · TypeScript · Tailwind CSS · Recharts'],
-            ['Backend', 'Node.js 24 · Express.js · REST API · JWT Authentication'],
-            ['AI Engine', 'Python 3.12 · FastAPI · Isolation Forest + Random Forest'],
-            ['Database', 'MySQL 8.0 (with in-memory resilient fallback)'],
-            ['Data Source', 'Simulated IoT Telemetry (Physics-based generator) — NOT real hardware'],
-            ['AI F1 Score', '92.5% (Isolation Forest) · 99.9% (Random Forest) · Held-out test set'],
+            ['Backend', 'Node.js · Express.js · REST API · JWT Authentication'],
+            ['AI Engine', 'Python · FastAPI · Isolation Forest + Random Forest'],
+            ['Database', 'MySQL 8.0 or volatile in-memory demo storage'],
+            ['Data Source', 'Synthetic IoT simulation — not connected to physical hardware'],
+            ['Model evaluation', 'Synthetic held-out test data only; see ML documentation for limitations'],
           ].map(([k, v]) => (
             <div key={k} className="py-2 border-b border-gray-800/50">
               <div className="text-xs text-gray-500">{k}</div>

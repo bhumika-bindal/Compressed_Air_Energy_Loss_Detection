@@ -38,6 +38,12 @@ router.get('/summary', verifyToken, async (req, res) => {
 router.get('/export', verifyToken, async (req, res) => {
   try {
     const { type = 'energy', format = 'csv' } = req.query;
+    if (!['energy', 'alerts', 'recommendations', 'compressors'].includes(type)) {
+      return res.status(400).json({ success: false, message: 'Unsupported report type.' });
+    }
+    if (!['csv', 'json'].includes(format)) {
+      return res.status(400).json({ success: false, message: 'Format must be csv or json.' });
+    }
     let rows = [];
     let filename = 'report';
 
@@ -58,7 +64,11 @@ router.get('/export', verifyToken, async (req, res) => {
     if (format === 'csv') {
       if (!rows.length) return res.status(404).json({ success: false, message: 'No data found for export.' });
       const headers = Object.keys(rows[0]).join(',');
-      const csvRows = rows.map(r => Object.values(r).map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      const csvRows = rows.map(r => Object.values(r).map(value => {
+        const cell = value == null ? '' : String(value);
+        const safeCell = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell;
+        return `"${safeCell.replace(/"/g, '""')}"`;
+      }).join(','));
       const csv = [headers, ...csvRows].join('\n');
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}.csv"`);

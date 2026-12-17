@@ -4,16 +4,7 @@
 
 USE compressed_air_db;
 
--- 1. Users (Passwords hashed with bcrypt: admin123, engineer123, manager123)
--- Hash for 'admin123': $2a$10$n94D3V8mR4xHQq1e1p4S0eqsC4l2s4R49bZ2vE/9tI7gqH/H6U27G
--- Or standard bcrypt hash '$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6x8ek5YXY9D359b.fvtu'
-INSERT INTO users (id, email, password_hash, full_name, role, department) VALUES
-(1, 'admin@hcl-energy.com', '$2b$10$X8OcfjXbB2p0xYv7XN0rxe3y/8H4P0/1O4YQe299bZ2vE9tI7gqHG', 'Dr. Arvind Sharma', 'Plant_Manager', 'Energy & Operations Strategy'),
-(2, 'engineer@hcl-energy.com', '$2b$10$X8OcfjXbB2p0xYv7XN0rxe3y/8H4P0/1O4YQe299bZ2vE9tI7gqHG', 'Bhumika Bindal', 'Energy_Engineer', 'Plant Utilities & Automation'),
-(3, 'maintenance@hcl-energy.com', '$2b$10$X8OcfjXbB2p0xYv7XN0rxe3y/8H4P0/1O4YQe299bZ2vE9tI7gqHG', 'Rajesh Verma', 'Maintenance_Lead', 'Pneumatics & Mechanical Systems')
-ON DUPLICATE KEY UPDATE full_name=VALUES(full_name);
-
--- 2. Compressors (5 Industrial Compressors)
+-- 1. Compressors (5 synthetic demo compressors)
 INSERT INTO compressors (id, code, name, location, rated_capacity_cfm, operating_pressure_bar, power_rating_kw, specific_energy_sec, status, installation_date, last_service_date) VALUES
 (1, 'CMP-01', 'Atlas Copco GA 75+ VSD', 'Compressor Bay A - Main Utility', 525.00, 7.20, 75.00, 0.1180, 'RUNNING', '2022-03-15', '2026-08-10'),
 (2, 'CMP-02', 'Ingersoll Rand R90i Fixed', 'Compressor Bay A - Heavy Utility', 640.00, 7.00, 90.00, 0.1240, 'RUNNING', '2021-07-20', '2026-07-15'),

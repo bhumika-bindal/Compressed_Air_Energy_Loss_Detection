@@ -83,8 +83,8 @@ export default function CompressorsPage() {
       </div>
 
       {/* Table */}
-      <div className="card overflow-hidden">
-        <table className="w-full">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[900px]">
           <thead className="bg-gray-800/50">
             <tr>
               {['Code', 'Name', 'Location', 'Capacity (CFM)', 'Power (kW)', 'Pressure (bar)', 'Status', 'Zones', 'Actions'].map(h => (

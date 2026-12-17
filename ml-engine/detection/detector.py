@@ -28,8 +28,6 @@ class AirLeakDetector:
         self.iso_forest = None
         self.scaler = None
         self.rf_classifier = None
-        self.class_names = ['Normal', 'Minor_Leak', 'Moderate_Leak', 'Critical_Leak', 'Regulator_Fault']
-
         self.load_models()
 
     def load_models(self):
@@ -90,13 +88,25 @@ class AirLeakDetector:
 
             # Random Forest classification
             rf_probs = self.rf_classifier.predict_proba(features)[0]
+            rf_classes = self.rf_classifier.classes_
             rf_pred_idx = int(np.argmax(rf_probs))
-            predicted_class = self.class_names[rf_pred_idx]
+            predicted_label = int(rf_classes[rf_pred_idx])
+            class_labels = {
+                0: "Normal",
+                1: "Minor_Leak",
+                2: "Moderate_Leak",
+                3: "Critical_Leak",
+                4: "Regulator_Fault"
+            }
+            predicted_class = class_labels.get(predicted_label, "Unknown")
 
             # Prob of leak is sum of minor, moderate, critical leak probs
-            leak_probability = float(np.sum(rf_probs[1:4]))
+            leak_probability = float(sum(
+                probability for label, probability in zip(rf_classes, rf_probs)
+                if int(label) in (1, 2, 3)
+            ))
             anomaly_score = float(np.clip(iso_raw_score + 0.5, 0.0, 1.0))
-            is_anomaly = iso_anomaly or (rf_pred_idx > 0)
+            is_anomaly = iso_anomaly or predicted_label > 0
         else:
             # Rule-based fallback if ML not yet initialized
             if excess_pct > 60.0 or (load < 10.0 and q > 120.0):

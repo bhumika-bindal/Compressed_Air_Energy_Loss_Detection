@@ -35,7 +35,7 @@ def generate_compressed_air_dataset(num_samples: int = 6000, random_seed: int = 
             load[i] = np.random.uniform(0.0, 15.0)
 
     # Base design parameters
-    baseline_flow = 380.0 # L/min nominal at 50% load
+    baseline_flow = 380.0 # L/min reference flow at 100% load
     nominal_pressure = 6.80 # bar
     nominal_power_base = 25.0 # kW idle power
     rated_kw = 75.0
